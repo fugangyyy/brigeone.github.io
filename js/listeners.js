@@ -8,7 +8,6 @@ function setupEventListeners() {
         initNewFeatureListeners();
         setupTutorialListeners();
         initMoodListeners();
-        initReplyComposerListeners();
         initSurveyListeners();
         initDecisionModule(); 
         initAnniversaryModule(); 
@@ -1048,6 +1047,24 @@ if (_chatSettingsEl) _chatSettingsEl.addEventListener('click', () => {
                 updateDelayUI();
             });
             maxDelaySlider.addEventListener('change', throttledSaveData);
+
+            const replyChanceSlider = document.getElementById('reply-chance-slider');
+            const replyChanceValue = document.getElementById('reply-chance-value');
+            function updateReplyChanceUI() {
+                if (!replyChanceSlider || !replyChanceValue) return;
+                const pct = Math.min(30, Math.max(10, Math.round((Number(settings.systemReplyChance) || 0.2) * 100)));
+                replyChanceSlider.value = pct;
+                replyChanceValue.textContent = pct + '%';
+            }
+            updateReplyChanceUI();
+            if (replyChanceSlider) {
+                replyChanceSlider.addEventListener('input', (e) => {
+                    const pct = Math.min(30, Math.max(10, parseInt(e.target.value, 10) || 20));
+                    settings.systemReplyChance = pct / 100;
+                    updateReplyChanceUI();
+                });
+                replyChanceSlider.addEventListener('change', throttledSaveData);
+            }
 
             const settingToggles = {
                 '#reply-toggle': {

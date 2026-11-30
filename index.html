@@ -1144,6 +1144,11 @@
                             <input type="range" min="1000" max="120000" step="1000" value="7000" class="font-size-slider" id="reply-delay-max-slider">
                             <span class="cs-slider-val" id="reply-delay-max-value">7s</span>
                         </div>
+                        <div class="cs-slider-row">
+                            <span class="cs-slider-label">回复概率</span>
+                            <input type="range" min="10" max="30" step="1" value="20" class="font-size-slider" id="reply-chance-slider" title="系统回复概率 10%~30%；触发回复时会随机拼接 2 张自定义回复（空格连接）">
+                            <span class="cs-slider-val" id="reply-chance-value">20%</span>
+                        </div>
                     </div>
 
                     <p class="cs-group-label" style="margin-top:4px;">主动发送</p>
@@ -1397,11 +1402,8 @@
                     <div class="settings-item" id="envelope-function">
                         <i class="fas fa-envelope"></i><span>信封投递</span>
                     </div>
-                    <div class="settings-item" id="reply-composer-function">
-                        <i class="fas fa-object-group"></i><span>拼字卡 · 拼接发送</span>
-                    </div>
                     <div class="settings-item" id="survey-function">
-                        <i class="fas fa-clipboard-list"></i><span>问卷收集</span>
+                        <i class="fas fa-clipboard-list"></i><span>2选1 问卷</span>
                     </div>
                 </div>
             </div>
@@ -2222,49 +2224,10 @@
 
 <div id="dg-editor-modal" style="display:none;"></div>
 
-    <!-- ========== 拼字卡（自定义回复拼接发送） ========== -->
-    <div class="modal" id="reply-composer-modal">
-        <div class="modal-content nf-modal-content">
-            <div class="modal-title"><i class="fas fa-object-group"></i><span>拼字卡 · 拼接发送</span></div>
-
-            <div class="rc-toolbar">
-                <select id="rc-group-filter" class="modal-input nf-input"></select>
-                <input type="text" id="rc-search" class="modal-input nf-input" placeholder="搜索字卡内容">
-            </div>
-            <div class="rc-hint"><i class="fas fa-info-circle"></i> 点击字卡按顺序加入；带「|」的字卡只发送竖线前的主文案</div>
-            <div class="rc-list" id="rc-list"></div>
-
-            <div class="rc-selected-head">
-                <span>已选择 <b id="rc-selected-count">0 张</b></span>
-                <button type="button" class="nf-btn ghost small" id="rc-clear">清空</button>
-            </div>
-            <div class="rc-selected-list" id="rc-selected-list"></div>
-
-            <div class="rc-separator-row">
-                <select id="rc-separator" class="modal-input nf-input">
-                    <option value="none">分隔符：无</option>
-                    <option value="space">分隔符：空格</option>
-                    <option value="newline">分隔符：换行</option>
-                    <option value="custom">分隔符：自定义</option>
-                </select>
-                <input type="text" id="rc-custom-sep" class="modal-input nf-input" placeholder="自定义分隔符" style="display:none;">
-            </div>
-
-            <div class="rc-preview-label">拼接预览</div>
-            <div class="rc-preview is-empty" id="rc-preview">选择字卡后，这里会显示拼接结果</div>
-
-            <div class="modal-buttons nf-footer">
-                <button type="button" class="nf-btn ghost" id="rc-close">关闭</button>
-                <button type="button" class="nf-btn soft" id="rc-insert">填入输入框</button>
-                <button type="button" class="nf-btn primary" id="rc-send">发送</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========== 问卷收集 ========== -->
+    <!-- ========== 2选1 问卷 ========== -->
     <div class="modal" id="survey-modal">
         <div class="modal-content nf-modal-content">
-            <div class="modal-title"><i class="fas fa-clipboard-list"></i><span>问卷收集</span></div>
+            <div class="modal-title"><i class="fas fa-clipboard-list"></i><span>2选1 问卷</span></div>
             <div class="nf-tabs">
                 <button type="button" class="nf-tab active" data-tab="fill">填写</button>
                 <button type="button" class="nf-tab" data-tab="create">创建</button>
@@ -2283,6 +2246,7 @@
             <div class="nf-view nf-hidden" id="sv-create-view">
                 <input type="text" id="sv-title" class="modal-input nf-input" placeholder="问卷标题">
                 <textarea id="sv-desc" class="modal-textarea nf-input" placeholder="问卷说明（可选）"></textarea>
+                <div class="rc-hint"><i class="fas fa-info-circle"></i> 可添加多个选项，支持单选 / 多选。发布后系统会在聊天中随机作答，每个选项概率均等</div>
                 <div class="sv-builder-head">
                     <span>题目设置</span>
                     <button type="button" class="nf-btn soft small" id="sv-add-question"><i class="fas fa-plus"></i> 添加题目</button>
@@ -2325,7 +2289,6 @@
     <script src="js/features/theme-editor.js"></script>
     <script src="js/features/group-chat.js"></script>
     <script src="js/features/call.js"></script>
-    <script src="js/features/flashcards.js"></script>
     <script src="js/features/survey.js"></script>
 
     <!-- == 合并模块 == -->

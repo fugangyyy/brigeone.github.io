@@ -40,7 +40,7 @@
             --primary-bg-rgb: 249, 249, 249;
             --secondary-bg-rgb: 255, 255, 255;
             --bubble-style: 'standard';
-            --message-font-family: 'Noto Serif SC', serif;
+            --message-font-family: 'Noto Serif SC', 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
             --message-font-weight: 400;
             --message-line-height: 1.5;
             --in-chat-avatar-size: 36px;
@@ -1010,6 +1010,7 @@
             padding: 12px 18px;
             border-radius: var(--radius);
             word-wrap: break-word;
+            overflow-wrap: anywhere;
             line-height: var(--message-line-height);
             box-shadow: var(--shadow);
             transition: background-color 0.5s ease, color 0.5s ease, box-shadow 0.5s ease;
@@ -1033,6 +1034,81 @@
             background-color: var(--message-received-bg);
             color: var(--message-received-text, var(--text-primary));
             border-bottom-left-radius: 6px;
+        }
+
+        /* ---- 系统问卷卡片（随机作答，不可修改） ---- */
+        .message-survey-card {
+            background: var(--secondary-bg) !important;
+            color: var(--text-primary) !important;
+            border: 1px solid var(--border-color);
+            padding: 14px 16px 12px;
+            min-width: 220px;
+            max-width: min(360px, 78vw);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        }
+        html[data-theme="dark"] .message-survey-card {
+            background: var(--secondary-bg) !important;
+            border-color: var(--border-color);
+        }
+        .sv-card-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+        .sv-card-question {
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.55;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            margin-bottom: 12px;
+        }
+        .sv-card-options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .sv-card-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            background: var(--primary-bg);
+        }
+        .sv-card-option.selected {
+            border-color: var(--accent-color);
+            background: rgba(var(--accent-color-rgb, 197, 164, 126), 0.1);
+        }
+        .sv-card-mark {
+            flex: 0 0 18px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 1.5px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #fff;
+        }
+        .sv-card-option.selected .sv-card-mark {
+            background: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        .sv-card-footnote {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 2px;
         }
 
         .message-image-bubble-none {
@@ -10886,6 +10962,17 @@
             max-width: 480px;
             padding-bottom: 0;
             font-family: var(--nf-font-family);
+            max-height: 88vh;
+        }
+        /* 问卷弹窗：内容较多时允许滚动，滚动条可见，避免字卡显示不全 */
+        #survey-modal .modal-content {
+            max-height: 88vh;
+            scrollbar-width: thin;
+        }
+        #survey-modal .modal-content::-webkit-scrollbar { display: block; width: 6px; }
+        #survey-modal .modal-content::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 6px;
         }
         .nf-modal-content .modal-input,
         .nf-modal-content .modal-textarea,
@@ -11201,7 +11288,13 @@
             color: var(--text-primary);
             cursor: pointer;
         }
-        .sv-option input { accent-color: var(--accent-color); }
+        .sv-option input { accent-color: var(--accent-color); flex-shrink: 0; }
+        .sv-option span {
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            white-space: normal;
+            line-height: 1.55;
+        }
         .sv-success {
             margin-top: 12px;
             padding: 12px;
@@ -11241,6 +11334,38 @@
         .sv-q-meta { display: flex; align-items: center; gap: 12px; }
         .sv-q-meta .sv-q-type { flex: 1; margin-bottom: 0; }
         .sv-q-options { margin-top: 10px; margin-bottom: 0; min-height: 64px; font-size: 12px; }
+        .sv-q-options-simple {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .sv-q-options-simple .nf-input { margin-bottom: 0; }
+        .sv-q-options-simple textarea.nf-input {
+            resize: vertical;
+            min-height: 58px;
+            line-height: 1.55;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .sv-q-type-row {
+            display: flex;
+            gap: 16px;
+            margin: 2px 0 10px;
+        }
+        .sv-type-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+        .sv-type-label input { accent-color: var(--accent-color); }
+        .sv-q-options { display: flex; flex-direction: column; gap: 8px; }
+        .sv-q-option-row { display: flex; align-items: center; gap: 6px; }
+        .sv-q-option-row .sv-q-option { flex: 1; margin-bottom: 0; min-width: 0; }
+        .sv-q-builder .sv-add-option { margin-top: 8px; }
 
         .sv-manage { margin-top: 18px; border-top: 1px solid var(--border-color); padding-top: 12px; }
         .sv-manage-title-label {
@@ -11304,6 +11429,16 @@
         }
         html[data-theme="dark"] .sv-result-head { color: var(--accent-color-dark, var(--accent-color)); }
         .sv-result-head span:last-child { color: var(--text-secondary); font-weight: 400; }
+        .sv-result-card.is-system { border-left: 3px solid var(--accent-color); }
+        .sv-source-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            background: var(--accent-color);
+        }
         .sv-result-row {
             display: flex;
             justify-content: space-between;

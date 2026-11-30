@@ -1,8 +1,9 @@
 /* ===========================================================
- * 问卷模块：创建 / 填写 / 本地结果收集
+ * 问卷模块：发布问卷（单选/多选、N 个选项）/ 填写 / 结果收集
+ * 系统随机作答：core.js 调用 window.getRandomSurveyCard()，
+ *   随机取一题、随机勾选答案（每个选项概率均等），以问卷卡片消息回复。
  * 依赖全局：getStorageKey / localforage / showModal / hideModal / showNotification
  * 数据键：getStorageKey('surveys') / getStorageKey('surveyAnswers')
- * 说明：纯本地应用，结果保存在当前浏览器、当前会话中，不跨设备同步。
  * =========================================================== */
 (function () {
     'use strict';
@@ -13,14 +14,6 @@
     let editingSurveyId = null;
     let fillSurveyId = '';
     let resultSurveyId = '';
-
-    const QUESTION_TYPES = [
-        { value: 'text', label: '单行文本' },
-        { value: 'textarea', label: '多行文本' },
-        { value: 'radio', label: '单选题' },
-        { value: 'checkbox', label: '多选题' },
-        { value: 'rating', label: '评分 1-5' }
-    ];
 
     const $ = (id) => document.getElementById(id);
 
@@ -39,17 +32,6 @@
 
     function notify(message, type) {
         if (typeof showNotification === 'function') showNotification(message, type || 'success');
-    }
-
-    function hasOptions(type) {
-        return type === 'radio' || type === 'checkbox';
-    }
-
-    function parseOptions(text) {
-        return String(text || '')
-            .split(/[\n,，、]+/)
-            .map(function (s) { return s.trim(); })
-            .filter(Boolean);
     }
 
     function formatTime(ts) {
@@ -102,12 +84,15 @@
                 title: s.title || '未命名问卷',
                 description: s.description || '',
                 questions: Array.isArray(s.questions) ? s.questions.map(function (q) {
+                    const opts = Array.isArray(q.options) && q.options.length >= 2
+                        ? q.options.slice()
+                        : ['选项 A', '选项 B'];
                     return {
                         id: q.id || uid('svq'),
-                        type: q.type || 'text',
+                        type: q.type === 'checkbox' ? 'checkbox' : 'radio',
                         label: q.label || '',
-                        required: !!q.required,
-                        options: Array.isArray(q.options) ? q.options.slice() : []
+                        required: q.required !== false,
+                        options: opts
                     };
                 }) : [],
                 createdAt: s.createdAt || Date.now(),
@@ -116,6 +101,54 @@
         });
         window.surveys = surveys;
         window.surveyAnswers = answers;
+    };
+
+    /* ---------------- 供 core.js 调用：系统随机作答 ---------------- */
+
+    window.getRandomSurveyCard = function () {
+        if (!surveys.length) return null;
+        const survey = surveys[Math.floor(Math.random() * surveys.length)];
+        if (!survey || !survey.questions || !survey.questions.length) return null;
+        const q = survey.questions[Math.floor(Math.random() * survey.questions.length)];
+        if (!q || !Array.isArray(q.options) || q.options.length < 2) return null;
+
+        const options = q.options.slice();
+        let selected = [];
+        if (q.type === 'checkbox') {
+            // 多选：每个选项独立 50% 概率被勾选，保证至少勾 1 个
+            options.forEach(function (_, i) {
+                if (Math.random() < 0.5) selected.push(i);
+            });
+            if (!selected.length) selected = [Math.floor(Math.random() * options.length)];
+        } else {
+            // 单选：每个选项被选中的概率完全均等
+            selected = [Math.floor(Math.random() * options.length)];
+        }
+
+        // 系统随机作答写入结果统计（标注来源，供结果页 / CSV 查看）
+        const valueMap = {};
+        if (q.type === 'checkbox') {
+            valueMap[q.id] = selected.map(function (i) { return options[i]; });
+        } else {
+            valueMap[q.id] = options[selected[0]];
+        }
+        answers.push({
+            id: uid('sva'),
+            surveyId: survey.id,
+            respondent: '系统作答',
+            source: 'system',
+            answers: valueMap,
+            submittedAt: Date.now()
+        });
+        saveAnswers();
+
+        return {
+            surveyTitle: survey.title || '问卷',
+            question: q.label || '',
+            type: q.type === 'checkbox' ? 'checkbox' : 'radio',
+            options: options,
+            selected: selected
+        };
     };
 
     /* ---------------- 创建问卷 ---------------- */
@@ -128,22 +161,28 @@
             return;
         }
         list.innerHTML = draftQuestions.map(function (q, index) {
-            const withOptions = hasOptions(q.type);
-            const typeOptions = QUESTION_TYPES.map(function (t) {
-                return '<option value="' + t.value + '"' + (q.type === t.value ? ' selected' : '') + '>' + t.label + '</option>';
+            const options = Array.isArray(q.options) && q.options.length ? q.options : ['选项 A', '选项 B'];
+            const optionsHtml = options.map(function (opt, i) {
+                return '<div class="sv-q-option-row">' +
+                    '<input type="text" class="modal-input nf-input sv-q-option" data-idx="' + i + '" value="' + escapeHtml(opt) + '" placeholder="选项 ' + (i + 1) + '">' +
+                    (options.length > 2
+                        ? '<button type="button" class="nf-icon-btn danger sv-remove-option" data-idx="' + i + '" title="删除选项"><i class="fas fa-times"></i></button>'
+                        : '') +
+                    '</div>';
             }).join('');
             return '' +
                 '<div class="sv-q-builder" data-id="' + escapeHtml(q.id) + '">' +
                 '<div class="sv-q-head">' +
                 '<span>题目 ' + (index + 1) + '</span>' +
-                '<button type="button" class="nf-icon-btn danger" data-action="remove-q" title="删除题目"><i class="fas fa-trash"></i></button>' +
+                '<button type="button" class="nf-icon-btn danger sv-q-remove" title="删除题目"><i class="fas fa-trash"></i></button>' +
                 '</div>' +
                 '<input type="text" class="modal-input nf-input sv-q-label" value="' + escapeHtml(q.label) + '" placeholder="题目内容">' +
-                '<div class="sv-q-meta">' +
-                '<select class="modal-input nf-input sv-q-type">' + typeOptions + '</select>' +
-                '<label class="sv-check"><input type="checkbox" class="sv-q-required"' + (q.required ? ' checked' : '') + '> 必填</label>' +
+                '<div class="sv-q-type-row">' +
+                '<label class="sv-type-label"><input type="radio" class="sv-q-type" name="sv_type_' + escapeHtml(q.id) + '" value="radio"' + (q.type !== 'checkbox' ? ' checked' : '') + '> 单选</label>' +
+                '<label class="sv-type-label"><input type="radio" class="sv-q-type" name="sv_type_' + escapeHtml(q.id) + '" value="checkbox"' + (q.type === 'checkbox' ? ' checked' : '') + '> 多选</label>' +
                 '</div>' +
-                '<textarea class="modal-textarea nf-input sv-q-options" style="display:' + (withOptions ? 'block' : 'none') + '" placeholder="每行一个选项，也可用逗号分隔">' + escapeHtml(q.options.join('\n')) + '</textarea>' +
+                '<div class="sv-q-options">' + optionsHtml + '</div>' +
+                '<button type="button" class="nf-btn soft small sv-add-option"><i class="fas fa-plus"></i> 添加选项</button>' +
                 '</div>';
         }).join('');
     }
@@ -155,13 +194,13 @@
             const q = draftQuestions.find(function (item) { return item.id === row.dataset.id; });
             if (!q) return;
             const labelEl = row.querySelector('.sv-q-label');
-            const typeEl = row.querySelector('.sv-q-type');
-            const requiredEl = row.querySelector('.sv-q-required');
-            const optionsEl = row.querySelector('.sv-q-options');
             if (labelEl) q.label = labelEl.value.trim();
+            const typeEl = row.querySelector('.sv-q-type:checked');
             if (typeEl) q.type = typeEl.value;
-            if (requiredEl) q.required = requiredEl.checked;
-            if (optionsEl) q.options = parseOptions(optionsEl.value);
+            const optionEls = row.querySelectorAll('.sv-q-option');
+            if (optionEls.length) {
+                q.options = Array.prototype.map.call(optionEls, function (el) { return el.value.trim(); });
+            }
         });
     }
 
@@ -180,17 +219,17 @@
         const btn = $('sv-save-survey');
         if (btn) btn.innerHTML = editingSurveyId
             ? '<i class="fas fa-check"></i> 更新问卷'
-            : '<i class="fas fa-save"></i> 保存问卷';
+            : '<i class="fas fa-save"></i> 发布问卷';
     }
 
-    async function handleAddQuestion() {
+    function handleAddQuestion() {
         syncDraftFromDom();
         draftQuestions.push({
             id: uid('svq'),
-            type: 'text',
+            type: 'radio',
             label: '',
-            required: false,
-            options: []
+            required: true,
+            options: ['选项 A', '选项 B']
         });
         renderBuilder();
         const list = $('sv-question-list');
@@ -222,10 +261,16 @@
                 notify('第 ' + (i + 1) + ' 题的题目标题不能为空', 'warning');
                 return;
             }
-            if (hasOptions(q.type) && q.options.length < 2) {
+            const options = (q.options || []).filter(function (o) { return !!o; });
+            if (options.length < 2) {
                 notify('第 ' + (i + 1) + ' 题至少需要提供 2 个选项', 'warning');
                 return;
             }
+            if (new Set(options).size !== options.length) {
+                notify('第 ' + (i + 1) + ' 题的选项不能重复', 'warning');
+                return;
+            }
+            q.options = options;
         }
 
         const now = Date.now();
@@ -233,10 +278,10 @@
         const questions = draftQuestions.map(function (q) {
             return {
                 id: q.id,
-                type: q.type,
+                type: q.type === 'checkbox' ? 'checkbox' : 'radio',
                 label: q.label,
-                required: !!q.required,
-                options: hasOptions(q.type) ? q.options.slice() : []
+                required: true,
+                options: q.options.slice()
             };
         });
 
@@ -266,7 +311,7 @@
         clearBuilder();
         renderSurveySelects();
         renderManageList();
-        notify(wasEditing ? '问卷已更新' : '问卷已创建', 'success');
+        notify(wasEditing ? '问卷已更新' : '问卷已发布，系统将随机作答', 'success');
     }
 
     function editSurvey(id) {
@@ -280,10 +325,10 @@
         draftQuestions = survey.questions.map(function (q) {
             return {
                 id: q.id,
-                type: q.type,
+                type: q.type === 'checkbox' ? 'checkbox' : 'radio',
                 label: q.label,
-                required: !!q.required,
-                options: (q.options || []).slice()
+                required: true,
+                options: Array.isArray(q.options) && q.options.length ? q.options.slice() : ['选项 A', '选项 B']
             };
         });
         renderBuilder();
@@ -315,7 +360,7 @@
             listEl.innerHTML = '<div class="nf-empty">还没有问卷</div>';
             return;
         }
-        listEl.innerHTML = '<div class="sv-manage-title-label">已创建的问卷</div>' + surveys.map(function (s) {
+        listEl.innerHTML = '<div class="sv-manage-title-label">已发布的问卷</div>' + surveys.map(function (s) {
             const count = answers.filter(function (a) { return a.surveyId === s.id; }).length;
             return '' +
                 '<div class="sv-manage-item" data-id="' + escapeHtml(s.id) + '">' +
@@ -365,7 +410,7 @@
         if (q.type === 'textarea') {
             control = '<textarea class="modal-textarea nf-input sv-answer" data-qid="' + qid + '" rows="3"></textarea>';
         } else if (q.type === 'radio') {
-            control = '<div class="sv-options">' + q.options.map(function (opt, i) {
+            control = '<div class="sv-options">' + q.options.map(function (opt) {
                 return '<label class="sv-option"><input type="radio" name="sv_q_' + qid + '" class="sv-answer" data-qid="' + qid + '" value="' + escapeHtml(opt) + '">' +
                     '<span>' + escapeHtml(opt) + '</span></label>';
             }).join('') + '</div>';
@@ -374,12 +419,6 @@
                 return '<label class="sv-option"><input type="checkbox" name="sv_q_' + qid + '" class="sv-answer" data-qid="' + qid + '" value="' + escapeHtml(opt) + '">' +
                     '<span>' + escapeHtml(opt) + '</span></label>';
             }).join('') + '</div>';
-        } else if (q.type === 'rating') {
-            control = '<select class="modal-input nf-input sv-answer" data-qid="' + qid + '">' +
-                '<option value="">请选择评分</option>' +
-                [1, 2, 3, 4, 5].map(function (n) {
-                    return '<option value="' + n + '">' + n + ' 分</option>';
-                }).join('') + '</select>';
         } else {
             control = '<input type="text" class="modal-input nf-input sv-answer" data-qid="' + qid + '" placeholder="请输入">';
         }
@@ -488,17 +527,20 @@
             return;
         }
         listEl.innerHTML = rows.map(function (a) {
+            const isSystem = a.source === 'system';
             const questionsHtml = survey.questions.map(function (q) {
                 let v = a.answers ? a.answers[q.id] : '';
                 if (Array.isArray(v)) v = v.join('、');
-                if (q.type === 'rating' && v) v = v + ' 分';
                 return '<div class="sv-result-row">' +
                     '<span class="sv-result-q">' + escapeHtml(q.label) + '</span>' +
                     '<span class="sv-result-v">' + escapeHtml(v || '—') + '</span></div>';
             }).join('');
-            return '<div class="sv-result-card">' +
+            const who = isSystem
+                ? '<span class="sv-source-badge">系统作答</span>'
+                : escapeHtml(a.respondent || '匿名填写');
+            return '<div class="sv-result-card' + (isSystem ? ' is-system' : '') + '">' +
                 '<div class="sv-result-head">' +
-                '<span>' + escapeHtml(a.respondent || '匿名填写') + '</span>' +
+                '<span>' + who + '</span>' +
                 '<span>' + formatTime(a.submittedAt) + '</span>' +
                 '</div>' + questionsHtml + '</div>';
         }).join('');
@@ -519,14 +561,14 @@
             notify('这份问卷还没有回答可导出', 'warning');
             return;
         }
-        const header = ['填写者', '提交时间'].concat(survey.questions.map(function (q) { return q.label; }));
+        const header = ['填写者', '来源', '提交时间'].concat(survey.questions.map(function (q) { return q.label; }));
         const lines = [header.map(csvCell).join(',')];
         rows.forEach(function (a) {
-            const values = [a.respondent || '匿名', formatTime(a.submittedAt)];
+            const source = a.source === 'system' ? '系统随机作答' : '人工填写';
+            const values = [(a.respondent || '匿名') + (a.source === 'system' ? '（系统）' : ''), source, formatTime(a.submittedAt)];
             survey.questions.forEach(function (q) {
                 let v = a.answers ? a.answers[q.id] : '';
                 if (Array.isArray(v)) v = v.join('、');
-                if (q.type === 'rating' && v) v = v + ' 分';
                 values.push(v == null ? '' : v);
             });
             lines.push(values.map(csvCell).join(','));
@@ -589,7 +631,7 @@
                     renderSurveySelects();
                     renderManageList();
                     renderBuilder();
-                    switchTab('fill');
+                    switchTab('create');
                     if (modal) showModal(modal);
                 }, 150);
             });
@@ -659,29 +701,41 @@
                 const q = draftQuestions.find(function (item) { return item.id === row.dataset.id; });
                 if (!q) return;
                 if (e.target.classList.contains('sv-q-label')) q.label = e.target.value.trim();
-                if (e.target.classList.contains('sv-q-options')) q.options = parseOptions(e.target.value);
+                if (e.target.classList.contains('sv-q-option')) {
+                    const idx = Number(e.target.dataset.idx);
+                    if (!isNaN(idx) && q.options[idx] !== undefined) q.options[idx] = e.target.value.trim();
+                }
             });
             builderList.addEventListener('change', function (e) {
+                if (!e.target.classList.contains('sv-q-type')) return;
+                syncDraftFromDom();
+                renderBuilder();
+            });
+            builderList.addEventListener('click', function (e) {
                 const row = e.target.closest('.sv-q-builder');
                 if (!row) return;
                 const q = draftQuestions.find(function (item) { return item.id === row.dataset.id; });
                 if (!q) return;
-                if (e.target.classList.contains('sv-q-required')) {
-                    q.required = e.target.checked;
-                } else if (e.target.classList.contains('sv-q-type')) {
-                    syncDraftFromDom();
-                    q.type = e.target.value;
-                    if (hasOptions(q.type) && q.options.length < 2) q.options = ['选项 1', '选项 2'];
+                if (e.target.closest('.sv-q-remove')) {
+                    draftQuestions = draftQuestions.filter(function (item) { return item.id !== q.id; });
                     renderBuilder();
+                    return;
                 }
-            });
-            builderList.addEventListener('click', function (e) {
-                const btn = e.target.closest('button[data-action="remove-q"]');
-                if (!btn) return;
-                const row = btn.closest('.sv-q-builder');
-                if (!row) return;
-                draftQuestions = draftQuestions.filter(function (q) { return q.id !== row.dataset.id; });
-                renderBuilder();
+                if (e.target.closest('.sv-add-option')) {
+                    syncDraftFromDom();
+                    q.options.push('选项 ' + (q.options.length + 1));
+                    renderBuilder();
+                    return;
+                }
+                const removeOpt = e.target.closest('.sv-remove-option');
+                if (removeOpt) {
+                    syncDraftFromDom();
+                    const idx = Number(removeOpt.dataset.idx);
+                    if (!isNaN(idx) && q.options.length > 2) {
+                        q.options.splice(idx, 1);
+                        renderBuilder();
+                    }
+                }
             });
         }
 

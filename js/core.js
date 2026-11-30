@@ -151,12 +151,13 @@ function loadMoreHistory() {
                 nextStatusChange: 1 + Math.random() * 7,
                 fontSize: 16,
                 bubbleStyle: 'standard',
-                messageFontFamily: "'Noto Serif SC', serif",
+                messageFontFamily: "'Noto Serif SC', 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif",
                 messageFontWeight: 400,
                 messageLineHeight: 1.5,
                 musicPlayerEnabled: false,
                 replyDelayMin: 3000,
                 replyDelayMax: 7000,
+                systemReplyChance: 0.2,
                 inChatAvatarEnabled: true,
                 inChatAvatarSize: 36,
                 inChatAvatarPosition: 'center',
@@ -334,6 +335,10 @@ const loadData = async () => {
         if (savedPartnerPersonas) partnerPersonas = savedPartnerPersonas;
 
         if (savedSettings) Object.assign(settings, savedSettings);
+
+        // 系统回复概率限制在 10%~30%
+        const _savedChance = Number(settings.systemReplyChance);
+        settings.systemReplyChance = Math.min(0.3, Math.max(0.1, isNaN(_savedChance) ? 0.2 : _savedChance));
 
         if (settings.showPartnerNameInChat !== undefined) {
             showPartnerNameInChat = settings.showPartnerNameInChat;
@@ -950,6 +955,51 @@ function createMessageFragment(msg, prevMsg, nextMsg, lastSenderRef) {
         systemMsgDiv.innerHTML = msg.text;
         fragment.appendChild(systemMsgDiv);
         lastSenderRef.current = 'system';
+        return fragment;
+    }
+
+    if (msg.type === 'survey-card' && msg.surveyData) {
+        const sc = msg.surveyData;
+        const scDiv = document.createElement('div');
+        scDiv.className = 'message-wrapper ' + (msg.sender === 'user' ? 'sent' : 'received');
+        scDiv.dataset.id = msg.id;
+        scDiv.dataset.msgId = msg.id;
+
+        const scAvatar = document.createElement('div');
+        scAvatar.className = 'message-avatar';
+        if (settings.inChatAvatarEnabled) {
+            const partnerEl = DOMElements.partner.avatar;
+            scAvatar.innerHTML = partnerEl ? partnerEl.innerHTML : '';
+            applyAvatarFrame(scAvatar, settings.partnerAvatarFrame || null);
+            const scShape = settings.partnerAvatarShape || 'circle';
+            if (scShape !== 'none') scAvatar.classList.add('shape-' + scShape);
+        } else {
+            scAvatar.style.display = 'none';
+        }
+        scDiv.appendChild(scAvatar);
+
+        const scContent = document.createElement('div');
+        scContent.className = 'message-content-wrapper';
+        const selected = Array.isArray(sc.selected) ? sc.selected : [];
+        const optionType = sc.type === 'checkbox' ? '多选' : '单选';
+        const optsHtml = (sc.options || []).map(function (opt, i) {
+            const checked = selected.indexOf(i) !== -1;
+            return '<div class="sv-card-option' + (checked ? ' selected' : '') + '">' +
+                '<span class="sv-card-mark">' + (checked ? '<i class="fas fa-check"></i>' : '') + '</span>' +
+                '<span class="sv-card-option-text">' + String(opt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>' +
+                '</div>';
+        }).join('');
+        const scBubble = document.createElement('div');
+        scBubble.className = 'message message-received message-survey-card ' + (settings.bubbleStyle || '');
+        scBubble.innerHTML =
+            '<div class="sv-card-head"><i class="fas fa-clipboard-list"></i> 问卷 · ' + optionType + '</div>' +
+            '<div class="sv-card-question">' + String(sc.question || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>' +
+            '<div class="sv-card-options">' + optsHtml + '</div>' +
+            '<div class="sv-card-footnote">系统已随机作答，答案不可修改</div>';
+        scContent.appendChild(scBubble);
+        scDiv.appendChild(scContent);
+        fragment.appendChild(scDiv);
+        lastSenderRef.current = msg.sender;
         return fragment;
     }
 
@@ -1607,6 +1657,21 @@ if (!isBatchMode && type === 'normal') {
                 DOMElements.chatContainer.scrollTop = DOMElements.chatContainer.scrollHeight;
             }
 
+            function hideTypingIndicator() {
+                var tiWrapper = document.getElementById('typing-indicator-wrapper');
+                if (!tiWrapper) return;
+                var tiInner = tiWrapper.querySelector('.typing-indicator');
+                if (tiInner) {
+                    tiInner.classList.add('hiding');
+                    setTimeout(function () {
+                        tiWrapper.style.display = 'none';
+                        tiInner.classList.remove('hiding');
+                    }, 240);
+                } else {
+                    tiWrapper.style.display = 'none';
+                }
+            }
+
             let changed = false;
             messages.forEach(msg => {
                 if (msg.sender === 'user' && msg.status !== 'read') {
@@ -1615,6 +1680,13 @@ if (!isBatchMode && type === 'normal') {
             });
             if (changed) {
                 _updateReadReceiptsDOM(); throttledSaveData();
+            }
+
+            // 系统触发回复概率：限制在 10%~30%，默认 20%
+            const replyChance = Math.min(0.3, Math.max(0.1, Number(settings.systemReplyChance) || 0.2));
+            if (Math.random() >= replyChance) {
+                hideTypingIndicator();
+                return;
             }
 
 if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
@@ -1640,7 +1712,55 @@ if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
                 return;
             }
 
-            const replyCount = Math.random() < 0.75 ? 1: (Math.random() < 0.95 ? 2: 3);
+            // 优先：已发布问卷时，以「问卷卡片」形式随机作答（每个选项概率均等）
+            const surveyCard = (typeof window.getRandomSurveyCard === 'function')
+                ? window.getRandomSurveyCard() : null;
+            if (surveyCard) {
+                showTypingIndicator();
+                const delayRange = settings.replyDelayMax - settings.replyDelayMin;
+                const cardDelay = settings.replyDelayMin + Math.random() * delayRange;
+                setTimeout(() => {
+                    try {
+                        addMessage({
+                            id: Date.now(),
+                            sender: settings.partnerName || '对方',
+                            text: '',
+                            timestamp: new Date(),
+                            status: 'received',
+                            favorited: false,
+                            note: null,
+                            replyTo: null,
+                            type: 'survey-card',
+                            surveyData: surveyCard
+                        });
+                        playSound('message');
+                        if (typeof window._sendPartnerNotification === 'function') {
+                            window._sendPartnerNotification(settings.partnerName || '对方', '[问卷] ' + surveyCard.question);
+                        }
+                    } catch (e) {
+                        console.error('[simulateReply] 问卷卡片回复出错:', e);
+                    }
+                    (function () {
+                        var _tiW = document.getElementById('typing-indicator-wrapper');
+                        if (_tiW) {
+                            var _tiInner = _tiW.querySelector('.typing-indicator');
+                            if (_tiInner) {
+                                _tiInner.classList.add('hiding');
+                                setTimeout(function () {
+                                    _tiW.style.display = 'none';
+                                    _tiInner.classList.remove('hiding');
+                                }, 240);
+                            } else {
+                                _tiW.style.display = 'none';
+                            }
+                        }
+                    })();
+                }, cardDelay);
+                return;
+            }
+
+            // 兜底：无问卷时，取 2 条自定义回复组成 2 选 1，由系统自己给出答案 1 或 2
+            const replyCount = 1;
             if (!customReplies || customReplies.length === 0) {
                 showNotification('回复库为空，请先到「自定义回复」中添加内容', 'info', 3500);
                 return;
@@ -1675,18 +1795,23 @@ if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
                 delay += settings.replyDelayMin + Math.random() * delayRange;
                 setTimeout(() => {
                     try {
-                    const replyPool = replyPoolOnce;
-                    // 被屏蔽或无效项直接换下一个，尽量保证每次都产出可用回复
-                    let replyText = '';
-                    for (let t = 0; t < 6; t++) {
-                        const picked = replyPool[Math.floor(Math.random() * replyPool.length)];
-                        if (picked && String(picked).trim()) {
-                            replyText = String(picked).trim();
-                            break;
-                        }
-                    }
-                    if (!replyText && i === replyCount - 1) {
-                        (function(){try{if(window._typingIndicatorAutoHideTimer){clearTimeout(window._typingIndicatorAutoHideTimer);window._typingIndicatorAutoHideTimer=null;}}catch(e){}var _tiW=document.getElementById('typing-indicator-wrapper');if(_tiW){var _tiInner=_tiW.querySelector('.typing-indicator');if(_tiInner){_tiInner.classList.add('hiding');setTimeout(function(){_tiW.style.display='none';if(_tiInner)_tiInner.classList.remove('hiding');},240);}else{_tiW.style.display='none';}}})();
+                    const pool = replyPoolOnce.slice();
+                    // 取两张不同的字卡作为 2选1 选项，带 | 的只取主文案
+                    const pickMain = function () {
+                        if (!pool.length) return '';
+                        const picked = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+                        return String(picked || '').split('|')[0].trim();
+                    };
+                    const optionA = pickMain();
+                    let optionB = pickMain();
+                    if (!optionB) optionB = optionA; // 只有一条字卡时兜底
+                    // 系统自己从 2 个选项里给出答案：1 或 2
+                    const answer = Math.random() < 0.5 ? 1 : 2;
+                    const chosenText = answer === 1 ? optionA : optionB;
+                    // 以「二选一问卷」形式展示两张字卡，并附上系统给出的答案
+                    const replyText = '【2选1】\n1. ' + optionA + '\n2. ' + optionB + '\n我选：' + answer + '（' + chosenText + '）';
+                    if (!optionA && i === replyCount - 1) {
+                        hideTypingIndicator();
                         return;
                     }
 
