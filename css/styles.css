@@ -10990,15 +10990,31 @@
             background: var(--border-color);
             border-radius: 6px;
         }
-        /* 问卷弹窗页脚：取消 sticky + 负边距，固定在最底部不再遮挡内容 */
+        /* 问卷弹窗页脚：强制取消 sticky + 负边距，固定在最底部不再遮挡内容。
+           用 !important 覆盖全局 .nf-footer 的 sticky，避免缓存/优先级导致的旧表现 */
         #survey-modal .nf-footer {
-            position: static;
-            flex: 0 0 auto;
-            margin: 10px 0 0;
-            padding: 12px 0 max(14px, env(safe-area-inset-bottom, 0px));
+            position: static !important;
+            flex: 0 0 auto !important;
+            margin: 10px 0 0 !important;
+            padding: 12px 0 max(14px, env(safe-area-inset-bottom, 0px)) !important;
+            background: transparent !important;
             border-top: 1px solid var(--border-color);
-            z-index: auto;
+            z-index: auto !important;
+            box-shadow: none !important;
         }
+        /* 发布页：当前问卷预览 */
+        .sv-publish-preview {
+            margin: 4px 0 12px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background: var(--primary-bg);
+        }
+        .sv-preview-title { font-size: 14px; font-weight: 600; color: var(--text-primary); font-family: var(--nf-font-family); }
+        .sv-preview-meta { font-size: 11px; color: var(--text-secondary); margin: 4px 0 8px; font-family: var(--nf-font-family); }
+        .sv-preview-qs { display: flex; flex-direction: column; gap: 4px; }
+        .sv-preview-q { font-size: 12px; color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; font-family: var(--nf-font-family); }
+        .sv-preview-q b { color: var(--accent-color); }
         .nf-modal-content .modal-input,
         .nf-modal-content .modal-textarea,
         .nf-modal-content .nf-btn,

@@ -157,7 +157,8 @@ function loadMoreHistory() {
                 musicPlayerEnabled: false,
                 replyDelayMin: 3000,
                 replyDelayMax: 7000,
-                systemReplyChance: 0.2,
+                surveyReplyDelayMin: 30000,
+                surveyReplyDelayMax: 120000,
                 inChatAvatarEnabled: true,
                 inChatAvatarSize: 36,
                 inChatAvatarPosition: 'center',
@@ -335,10 +336,6 @@ const loadData = async () => {
         if (savedPartnerPersonas) partnerPersonas = savedPartnerPersonas;
 
         if (savedSettings) Object.assign(settings, savedSettings);
-
-        // 系统回复概率限制在 10%~30%
-        const _savedChance = Number(settings.systemReplyChance);
-        settings.systemReplyChance = Math.min(0.3, Math.max(0.1, isNaN(_savedChance) ? 0.2 : _savedChance));
 
         if (settings.showPartnerNameInChat !== undefined) {
             showPartnerNameInChat = settings.showPartnerNameInChat;
@@ -1703,14 +1700,7 @@ if (!isBatchMode && type === 'normal') {
                 _updateReadReceiptsDOM(); throttledSaveData();
             }
 
-            // 系统触发回复概率：限制在 10%~30%，默认 20%
-            const replyChance = Math.min(0.3, Math.max(0.1, Number(settings.systemReplyChance) || 0.2));
-            if (Math.random() >= replyChance) {
-                hideTypingIndicator();
-                return;
-            }
-
-if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
+            if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
                 const currentPool = [
                     ...partnerPersonas
                 ];
@@ -1738,8 +1728,10 @@ if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
                 ? window.getRandomSurveyCard() : null;
             if (surveyCard) {
                 showTypingIndicator();
-                const delayRange = settings.replyDelayMax - settings.replyDelayMin;
-                const cardDelay = settings.replyDelayMin + Math.random() * delayRange;
+                // 问卷回复独立思考时间：默认最短 30s、最长 2 分钟，与普通回复节奏分开
+                const sMin = Math.max(1000, Number(settings.surveyReplyDelayMin) || 30000);
+                const sMax = Math.max(sMin, Number(settings.surveyReplyDelayMax) || 120000);
+                const cardDelay = sMin + Math.random() * (sMax - sMin);
                 setTimeout(() => {
                     try {
                         addMessage({

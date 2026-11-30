@@ -159,8 +159,9 @@
     };
 
     // 主动发布：抽取指定问卷的一题 → 随机作答 → 发到聊天框
-    async function publishToChat() {
-        const id = fillSurveyId || $('sv-fill-select').value;
+    async function publishToChat(surveyId) {
+        const selectEl = $('sv-fill-select');
+        const id = surveyId || fillSurveyId || (selectEl && selectEl.value);
         if (!id) {
             notify('请先创建一份问卷', 'warning');
             return;
@@ -322,8 +323,10 @@
             };
         });
 
+        let savedId;
         if (wasEditing) {
-            const target = surveys.find(function (s) { return s.id === editingSurveyId; });
+            savedId = editingSurveyId;
+            const target = surveys.find(function (s) { return s.id === savedId; });
             if (target) {
                 target.title = title;
                 target.description = description;
@@ -331,24 +334,26 @@
                 target.updatedAt = now;
             }
         } else {
-            const id = uid('sv');
+            savedId = uid('sv');
             surveys.push({
-                id: id,
+                id: savedId,
                 title: title,
                 description: description,
                 questions: questions,
                 createdAt: now,
                 updatedAt: now
             });
-            fillSurveyId = id;
-            resultSurveyId = id;
+            resultSurveyId = savedId;
         }
+        fillSurveyId = savedId;
 
         await saveSurveys();
         clearBuilder();
         renderSurveySelects();
         renderManageList();
-        notify(wasEditing ? '问卷已更新' : '问卷已发布，系统将随机作答', 'success');
+        // 保存后跳到「发布到聊天」页，由用户确认后再点按钮发布
+        switchTab('fill');
+        notify(wasEditing ? '问卷已更新，请在「发布到聊天」页发布' : '问卷已创建，请在「发布到聊天」页发布', 'success');
     }
 
     function editSurvey(id) {
@@ -437,6 +442,28 @@
         }
         renderFillForm();
         renderResultsList();
+        renderPublishPreview();
+    }
+
+    function renderPublishPreview() {
+        const box = $('sv-publish-preview');
+        if (!box) return;
+        const survey = surveys.find(function (s) { return s.id === fillSurveyId; });
+        if (!survey) {
+            box.innerHTML = '';
+            return;
+        }
+        const qCount = survey.questions.length;
+        const optCount = survey.questions.reduce(function (n, q) {
+            return n + (Array.isArray(q.options) ? q.options.length : 0);
+        }, 0);
+        const multi = survey.questions.some(function (q) { return q.type === 'checkbox'; });
+        box.innerHTML = '<div class="sv-preview-title">' + escapeHtml(survey.title) + '</div>' +
+            '<div class="sv-preview-meta">' + qCount + ' 道题 · 共 ' + optCount + ' 个选项 · ' +
+            (multi ? '含多选' : '全单选') + '</div>' +
+            '<div class="sv-preview-qs">' + survey.questions.map(function (q, i) {
+                return '<div class="sv-preview-q"><b>' + (i + 1) + '.</b> ' + escapeHtml(q.label) + '</div>';
+            }).join('') + '</div>';
     }
 
     function renderQuestionInput(q) {
@@ -694,6 +721,7 @@
             fillSelect.addEventListener('change', function (e) {
                 fillSurveyId = e.target.value;
                 renderFillForm();
+                renderPublishPreview();
             });
         }
         const resultSelect = $('sv-result-select');

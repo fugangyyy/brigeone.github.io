@@ -1144,11 +1144,21 @@
                             <input type="range" min="1000" max="120000" step="1000" value="7000" class="font-size-slider" id="reply-delay-max-slider">
                             <span class="cs-slider-val" id="reply-delay-max-value">7s</span>
                         </div>
+                    </div>
+
+                    <p class="cs-group-label" style="margin-top:4px;">问卷思考时间</p>
+                    <div class="cs-card" style="margin-bottom:10px;">
                         <div class="cs-slider-row">
-                            <span class="cs-slider-label">回复概率</span>
-                            <input type="range" min="10" max="30" step="1" value="20" class="font-size-slider" id="reply-chance-slider" title="系统回复概率 10%~30%；触发回复时会随机拼接 2 张自定义回复（空格连接）">
-                            <span class="cs-slider-val" id="reply-chance-value">20%</span>
+                            <span class="cs-slider-label">最短等待</span>
+                            <input type="range" min="1000" max="300000" step="1000" value="30000" class="font-size-slider" id="survey-delay-min-slider">
+                            <span class="cs-slider-val" id="survey-delay-min-value">30s</span>
                         </div>
+                        <div class="cs-slider-row">
+                            <span class="cs-slider-label">最长等待</span>
+                            <input type="range" min="1000" max="300000" step="1000" value="120000" class="font-size-slider" id="survey-delay-max-slider">
+                            <span class="cs-slider-val" id="survey-delay-max-value">2分钟</span>
+                        </div>
+                        <p class="cs-slider-hint" style="margin:6px 0 0;font-size:11px;opacity:0.75;">系统回复问卷前的思考时长，与普通回复分开</p>
                     </div>
 
                     <p class="cs-group-label" style="margin-top:4px;">主动发送</p>
@@ -2251,12 +2261,13 @@
             </div>
 
             <div class="nf-view nf-hidden" id="sv-fill-view">
-                <div class="rc-hint"><i class="fas fa-info-circle"></i> 选一份问卷，点「发布到聊天」后系统会抽取一题、随机作答，并把问卷卡片发到聊天框（每个选项概率均等）</div>
+                <div class="rc-hint"><i class="fas fa-info-circle"></i> 刚保存的问卷已选中。点「立即发布」后系统会抽取一题、随机作答，并把问卷卡片发到聊天框（每个选项概率均等）</div>
                 <select id="sv-fill-select" class="modal-input nf-input"></select>
+                <div class="sv-publish-preview" id="sv-publish-preview"></div>
                 <div class="nf-actions">
-                    <button type="button" class="nf-btn primary wide" id="sv-publish"><i class="fas fa-paper-plane"></i> 发布到聊天（系统作答）</button>
+                    <button type="button" class="nf-btn primary wide" id="sv-publish"><i class="fas fa-paper-plane"></i> 立即发布到聊天</button>
                 </div>
-                <div class="sv-local-note"><i class="fas fa-info-circle"></i> 另外，你每次发消息时系统也有 10%~30% 的概率自动发问卷卡片</div>
+                <div class="sv-local-note"><i class="fas fa-info-circle"></i> 另外，你每次发消息后系统正常回复时，也会自动发问卷卡片（思考时长由「最短/最长等待」控制）</div>
             </div>
 
             <div class="nf-view nf-hidden" id="sv-results-view">
