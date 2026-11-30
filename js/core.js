@@ -1317,6 +1317,27 @@ const addMessage = (message) => {
             });
         };
 
+        // 主动把问卷卡片发到聊天（供问卷模块「发布到聊天」按钮调用）
+        window._publishSurveyCard = (surveyData) => {
+            if (!surveyData) return;
+            addMessage({
+                id: Date.now() + Math.random(),
+                sender: settings.partnerName || '对方',
+                text: '',
+                timestamp: new Date(),
+                status: 'received',
+                favorited: false,
+                note: null,
+                replyTo: null,
+                type: 'survey-card',
+                surveyData: surveyData
+            });
+            playSound('message');
+            if (typeof window._sendPartnerNotification === 'function') {
+                window._sendPartnerNotification(settings.partnerName || '对方', '[问卷] ' + surveyData.question);
+            }
+        };
+
         function optimizeImage(file, maxWidth = 800, quality = 0.7) {
             return new Promise((resolve, reject) => {
                 if (file.size < 300 * 1024) {

@@ -105,9 +105,16 @@
 
     /* ---------------- 供 core.js 调用：系统随机作答 ---------------- */
 
-    window.getRandomSurveyCard = function () {
+    window.getRandomSurveyCard = function (surveyId) {
         if (!surveys.length) return null;
-        const survey = surveys[Math.floor(Math.random() * surveys.length)];
+        // 指定问卷时只从该问卷抽题；否则随机选一份（自动回复场景）
+        let survey;
+        if (surveyId) {
+            survey = surveys.find(function (s) { return s.id === surveyId; });
+            if (!survey) return null;
+        } else {
+            survey = surveys[Math.floor(Math.random() * surveys.length)];
+        }
         if (!survey || !survey.questions || !survey.questions.length) return null;
         const q = survey.questions[Math.floor(Math.random() * survey.questions.length)];
         if (!q || !Array.isArray(q.options) || q.options.length < 2) return null;
@@ -151,6 +158,36 @@
         };
     };
 
+    // 主动发布：抽取指定问卷的一题 → 随机作答 → 发到聊天框
+    async function publishToChat() {
+        const id = fillSurveyId || $('sv-fill-select').value;
+        if (!id) {
+            notify('请先创建一份问卷', 'warning');
+            return;
+        }
+        const survey = surveys.find(function (s) { return s.id === id; });
+        if (!survey) {
+            notify('问卷不存在', 'warning');
+            return;
+        }
+        const card = window.getRandomSurveyCard(id);
+        if (!card) {
+            notify('这份问卷还没有可作答的题目', 'warning');
+            return;
+        }
+        await saveAnswers();
+        if (typeof window._publishSurveyCard === 'function') {
+            window._publishSurveyCard(card);
+        } else {
+            notify('发布失败：聊天模块未就绪', 'error');
+            return;
+        }
+        // 关闭问卷弹窗，回到聊天查看
+        const modal = $('survey-modal');
+        if (modal && typeof hideModal === 'function') hideModal(modal);
+        notify('已发布到聊天，系统已随机作答', 'success');
+    }
+
     /* ---------------- 创建问卷 ---------------- */
 
     function renderBuilder() {
@@ -164,7 +201,7 @@
             const options = Array.isArray(q.options) && q.options.length ? q.options : ['选项 A', '选项 B'];
             const optionsHtml = options.map(function (opt, i) {
                 return '<div class="sv-q-option-row">' +
-                    '<input type="text" class="modal-input nf-input sv-q-option" data-idx="' + i + '" value="' + escapeHtml(opt) + '" placeholder="选项 ' + (i + 1) + '">' +
+                    '<textarea rows="2" class="modal-textarea nf-input sv-q-option" data-idx="' + i + '" placeholder="选项 ' + (i + 1) + '">' + escapeHtml(opt) + '</textarea>' +
                     (options.length > 2
                         ? '<button type="button" class="nf-icon-btn danger sv-remove-option" data-idx="' + i + '" title="删除选项"><i class="fas fa-times"></i></button>'
                         : '') +
@@ -176,7 +213,7 @@
                 '<span>题目 ' + (index + 1) + '</span>' +
                 '<button type="button" class="nf-icon-btn danger sv-q-remove" title="删除题目"><i class="fas fa-trash"></i></button>' +
                 '</div>' +
-                '<input type="text" class="modal-input nf-input sv-q-label" value="' + escapeHtml(q.label) + '" placeholder="题目内容">' +
+                '<textarea rows="2" class="modal-textarea nf-input sv-q-label" placeholder="题目内容">' + escapeHtml(q.label) + '</textarea>' +
                 '<div class="sv-q-type-row">' +
                 '<label class="sv-type-label"><input type="radio" class="sv-q-type" name="sv_type_' + escapeHtml(q.id) + '" value="radio"' + (q.type !== 'checkbox' ? ' checked' : '') + '> 单选</label>' +
                 '<label class="sv-type-label"><input type="radio" class="sv-q-type" name="sv_type_' + escapeHtml(q.id) + '" value="checkbox"' + (q.type === 'checkbox' ? ' checked' : '') + '> 多选</label>' +
@@ -666,6 +703,11 @@
                 resultSurveyId = e.target.value;
                 renderResultsList();
             });
+        }
+        const publishBtn = $('sv-publish');
+        if (publishBtn && !publishBtn.dataset.initialized) {
+            publishBtn.dataset.initialized = 'true';
+            publishBtn.addEventListener('click', publishToChat);
         }
         const submitBtn = $('sv-submit');
         if (submitBtn && !submitBtn.dataset.initialized) {

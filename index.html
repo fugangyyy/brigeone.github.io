@@ -2229,18 +2229,9 @@
         <div class="modal-content nf-modal-content">
             <div class="modal-title"><i class="fas fa-clipboard-list"></i><span>2选1 问卷</span></div>
             <div class="nf-tabs">
-                <button type="button" class="nf-tab active" data-tab="fill">填写</button>
-                <button type="button" class="nf-tab" data-tab="create">创建</button>
+                <button type="button" class="nf-tab active" data-tab="create">创建</button>
+                <button type="button" class="nf-tab" data-tab="fill">发布到聊天</button>
                 <button type="button" class="nf-tab" data-tab="results">结果</button>
-            </div>
-
-            <div class="nf-view" id="sv-fill-view">
-                <select id="sv-fill-select" class="modal-input nf-input"></select>
-                <div class="sv-form" id="sv-fill-form"></div>
-                <div class="nf-empty nf-hidden" id="sv-fill-empty"><i class="fas fa-clipboard-list"></i>还没有问卷，先去「创建」建一个吧</div>
-                <div class="nf-actions" id="sv-submit-wrap" style="display:none;">
-                    <button type="button" class="nf-btn primary wide" id="sv-submit">提交问卷</button>
-                </div>
             </div>
 
             <div class="nf-view nf-hidden" id="sv-create-view">
@@ -2257,6 +2248,15 @@
                     <button type="button" class="nf-btn ghost" id="sv-clear-builder">清空</button>
                 </div>
                 <div class="sv-manage" id="sv-manage-list"></div>
+            </div>
+
+            <div class="nf-view nf-hidden" id="sv-fill-view">
+                <div class="rc-hint"><i class="fas fa-info-circle"></i> 选一份问卷，点「发布到聊天」后系统会抽取一题、随机作答，并把问卷卡片发到聊天框（每个选项概率均等）</div>
+                <select id="sv-fill-select" class="modal-input nf-input"></select>
+                <div class="nf-actions">
+                    <button type="button" class="nf-btn primary wide" id="sv-publish"><i class="fas fa-paper-plane"></i> 发布到聊天（系统作答）</button>
+                </div>
+                <div class="sv-local-note"><i class="fas fa-info-circle"></i> 另外，你每次发消息时系统也有 10%~30% 的概率自动发问卷卡片</div>
             </div>
 
             <div class="nf-view nf-hidden" id="sv-results-view">

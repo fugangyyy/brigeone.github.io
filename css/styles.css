@@ -10964,15 +10964,40 @@
             font-family: var(--nf-font-family);
             max-height: 88vh;
         }
-        /* 问卷弹窗：内容较多时允许滚动，滚动条可见，避免字卡显示不全 */
+        /* 问卷弹窗：改为固定标题/标签/页脚，仅内容区独立滚动，避免底部按钮遮挡题目内容 */
         #survey-modal .modal-content {
             max-height: 88vh;
-            scrollbar-width: thin;
+            overflow: hidden;              /* 外层不滚动，交给内部内容区 */
+            padding-bottom: 0;
+            display: flex;
+            flex-direction: column;
         }
-        #survey-modal .modal-content::-webkit-scrollbar { display: block; width: 6px; }
-        #survey-modal .modal-content::-webkit-scrollbar-thumb {
+        #survey-modal .modal-content::-webkit-scrollbar { display: none; }
+        #survey-modal .modal-title,
+        #survey-modal .nf-tabs { flex: 0 0 auto; }
+        /* 三个标签页共用同一滚动区域，保证长字卡/多选项能完整滚动查看 */
+        #survey-modal .nf-view {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding-right: 4px;
+            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
+        }
+        #survey-modal .nf-view::-webkit-scrollbar { display: block; width: 6px; }
+        #survey-modal .nf-view::-webkit-scrollbar-thumb {
             background: var(--border-color);
             border-radius: 6px;
+        }
+        /* 问卷弹窗页脚：取消 sticky + 负边距，固定在最底部不再遮挡内容 */
+        #survey-modal .nf-footer {
+            position: static;
+            flex: 0 0 auto;
+            margin: 10px 0 0;
+            padding: 12px 0 max(14px, env(safe-area-inset-bottom, 0px));
+            border-top: 1px solid var(--border-color);
+            z-index: auto;
         }
         .nf-modal-content .modal-input,
         .nf-modal-content .modal-textarea,
@@ -11363,8 +11388,19 @@
         }
         .sv-type-label input { accent-color: var(--accent-color); }
         .sv-q-options { display: flex; flex-direction: column; gap: 8px; }
-        .sv-q-option-row { display: flex; align-items: center; gap: 6px; }
-        .sv-q-option-row .sv-q-option { flex: 1; margin-bottom: 0; min-width: 0; }
+        .sv-q-option-row { display: flex; align-items: flex-start; gap: 6px; }
+        .sv-q-option-row .sv-q-option,
+        .sv-q-builder textarea.sv-q-label {
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 8px;
+            resize: vertical;
+            min-height: 54px;
+            line-height: 1.55;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .sv-q-option-row .sv-q-option { margin-bottom: 0; }
         .sv-q-builder .sv-add-option { margin-top: 8px; }
 
         .sv-manage { margin-top: 18px; border-top: 1px solid var(--border-color); padding-top: 12px; }
