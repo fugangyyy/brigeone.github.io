@@ -421,6 +421,7 @@ const loadData = async () => {
 
         try { await initMoodData(); } catch(e) { console.warn("心情数据加载失败", e); }
         try { await loadEnvelopeData(); } catch(e) { console.warn("信封数据加载失败", e); }
+        try { await initSurveyData(); } catch(e) { console.warn("问卷数据加载失败", e); }
         
         displayedMessageCount = HISTORY_BATCH_SIZE;
         

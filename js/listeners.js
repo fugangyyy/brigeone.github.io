@@ -8,6 +8,8 @@ function setupEventListeners() {
         initNewFeatureListeners();
         setupTutorialListeners();
         initMoodListeners();
+        initReplyComposerListeners();
+        initSurveyListeners();
         initDecisionModule(); 
         initAnniversaryModule(); 
         initThemeEditor(); 
