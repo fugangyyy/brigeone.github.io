@@ -461,12 +461,6 @@ async function importAllData(file) {
                 localStorageNeedles: []
             },
             {
-                id: 'learning',
-                label: '问卷',
-                indexedDBNeedles: ['surveys', 'surveyAnswers'],
-                localStorageNeedles: []
-            },
-            {
                 id: 'themes',
                 label: '主题 / 外观 / 图库',
                 indexedDBNeedles: ['customThemes', 'themeSchemes', 'backgroundGallery', 'chatBackground', 'partnerAvatar', 'myAvatar', 'partnerPersonas'],

@@ -30,10 +30,6 @@
         +       '<div class="dm-stat-block"><div class="dm-stat-block-icon" style="color:#3BC8A4"><i class="fas fa-images"></i></div><div class="dm-stat-pill-val" id="dm-stat-media">—</div><div class="dm-stat-pill-key">图片媒体</div></div>'
         +     '</div>'
         +     '<div class="dm-progress-track"><div class="dm-progress-fill" id="dm-storage-bar" style="width:0%"></div></div>'
-        +     '<div class="dm-persist-row">'
-        +       '<span class="dm-persist-status" id="dm-persist-status">持久存储：检测中…</span>'
-        +       '<button type="button" class="dm-persist-btn" id="dm-persist-btn">申请持久存储</button>'
-        +     '</div>'
         +   '</div>'
 
         +   '<div class="dm-section-label"><i class="fas fa-cloud-upload-alt"></i> 备份与恢复</div>'
@@ -183,48 +179,11 @@
     function fmt(b) {
         if (b < 1024) return b + ' B';
         if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
-        if (b < 1073741824) return (b / 1048576).toFixed(2) + ' MB';
-        return (b / 1073741824).toFixed(2) + ' GB';
+        return (b / 1048576).toFixed(2) + ' MB';
     }
 
-    function updatePersistStatus(persisted) {
-        var el = document.getElementById('dm-persist-status');
-        var btn = document.getElementById('dm-persist-btn');
-        var supported = !!(navigator.storage && navigator.storage.persist);
-        if (!el) return;
-        if (!supported) {
-            el.textContent = '持久存储：当前浏览器不支持';
-            if (btn) btn.style.display = 'none';
-            return;
-        }
-        if (persisted === true) {
-            el.textContent = '持久存储：已开启';
-            if (btn) btn.style.display = 'none';
-        } else if (persisted === false) {
-            el.textContent = '持久存储：未开启';
-            if (btn) btn.style.display = '';
-        } else {
-            el.textContent = '持久存储：检测中…';
-        }
-    }
-
-    function refreshQuotaInfo() {
-        if (navigator.storage && navigator.storage.estimate) {
-            navigator.storage.estimate().then(function (info) {
-                window.__dmQuota = (info && info.quota) || null;
-                updateStorageUsageBar();
-            }).catch(function () {});
-        }
-        if (navigator.storage && navigator.storage.persisted) {
-            navigator.storage.persisted().then(updatePersistStatus).catch(function () { updatePersistStatus(null); });
-        } else {
-            updatePersistStatus(null);
-        }
-    }
-
-    function applyStats(total, msgs, cfg, media, quota) {
-        var maxBytes = (typeof quota === 'number' && quota > 0) ? quota : (5 * 1024 * 1024);
-        var pct = Math.min(100, total / maxBytes * 100);
+    function applyStats(total, msgs, cfg, media) {
+        var pct = Math.min(100, total / (5 * 1024 * 1024) * 100);
         var g = function (id) { return document.getElementById(id); };
         var bar = g('dm-storage-bar');
         if (bar) {
@@ -235,10 +194,7 @@
                 ? 'linear-gradient(90deg,#FF9F0A,#E07000)'
                 : 'linear-gradient(90deg,var(--accent-color),rgba(var(--accent-color-rgb),0.6))';
         }
-        if (g('dm-storage-total')) {
-            g('dm-storage-total').textContent = fmt(total) + ' / ' + fmt(maxBytes) +
-                (typeof quota === 'number' && quota > 0 ? '' : '（估算）');
-        }
+        if (g('dm-storage-total')) g('dm-storage-total').textContent = fmt(total) + ' / ~5 MB';
         if (g('dm-stat-msgs'))     g('dm-stat-msgs').textContent     = fmt(msgs);
         if (g('dm-stat-settings')) g('dm-stat-settings').textContent = fmt(cfg);
         if (g('dm-stat-media'))    g('dm-stat-media').textContent    = fmt(media);
@@ -256,7 +212,7 @@
                 else if (v.startsWith('data:image') || v.startsWith('data:video')) media += bytes;
                 else cfg += bytes;
             }
-            applyStats(total, msgs, cfg, media, window.__dmQuota);
+            applyStats(total, msgs, cfg, media);
         };
         try {
             if (window.localforage) {
@@ -275,12 +231,11 @@
                             else if (/avatar|image|photo|bg|background|wallpaper/i.test(r.k)) media += r.b;
                             else cfg += r.b;
                         });
-                        applyStats(total, msgs, cfg, media, window.__dmQuota);
+                        applyStats(total, msgs, cfg, media);
                     }).catch(processLS);
                 }).catch(processLS);
             } else { processLS(); }
         } catch (e) { processLS(); }
-        refreshQuotaInfo();
     }
 
     function syncToggles() {
@@ -316,22 +271,6 @@
             if (dataModal && typeof hideModal === 'function') hideModal(dataModal);
             var settingsModal = document.getElementById('settings-modal');
             if (settingsModal && typeof showModal === 'function') showModal(settingsModal);
-        });
-
-        var persistBtn = mc.querySelector('#dm-persist-btn');
-        if (persistBtn) persistBtn.addEventListener('click', function () {
-            if (!(navigator.storage && navigator.storage.persist)) {
-                if (typeof showNotification === 'function') showNotification('当前浏览器不支持持久存储申请', 'warning');
-                return;
-            }
-            navigator.storage.persist().then(function (granted) {
-                updatePersistStatus(granted);
-                if (typeof showNotification === 'function') {
-                    showNotification(granted ? '已申请持久存储，数据更不容易被浏览器清理' : '浏览器未授予持久存储，数据仍可能被清理', granted ? 'success' : 'warning');
-                }
-            }).catch(function () {
-                if (typeof showNotification === 'function') showNotification('申请失败，请检查浏览器设置', 'error');
-            });
         });
 
         var tileFullBackup = mc.querySelector('#dm-tile-full-backup');
@@ -539,7 +478,7 @@ function updateStorageUsageBar() {
                 Promise.all(promises).then(function(sizes) {
                     var total   = sizes.reduce(function(a,b){return a+b;},0);
                     var usedKB  = (total / 1024).toFixed(1);
-                    var maxBytes = window.__dmQuota || 5 * 1024 * 1024;
+                    var maxBytes = 5 * 1024 * 1024;
                     var pct     = Math.min(total / maxBytes * 100, 100).toFixed(1);
                     var fmt     = function(b) { return b<1024 ? b+' B' : b<1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(2)+' MB'; };
 
@@ -552,8 +491,7 @@ function updateStorageUsageBar() {
                         else
                             bar.style.background = 'linear-gradient(90deg,var(--accent-color),rgba(var(--accent-color-rgb),0.6))';
                     }
-                    if (text) text.textContent = fmt(total) + ' / ' + fmt(maxBytes) +
-                        (window.__dmQuota ? '' : '（估算）') + ' (' + pct + '%)';
+                    if (text) text.textContent = fmt(total) + ' / ~5 MB (' + pct + '%)';
                 });
             }).catch(function() {
                 var ls = 0;

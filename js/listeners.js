@@ -8,7 +8,6 @@ function setupEventListeners() {
         initNewFeatureListeners();
         setupTutorialListeners();
         initMoodListeners();
-        initSurveyListeners();
         initDecisionModule(); 
         initAnniversaryModule(); 
         initThemeEditor(); 
@@ -1047,49 +1046,6 @@ if (_chatSettingsEl) _chatSettingsEl.addEventListener('click', () => {
                 updateDelayUI();
             });
             maxDelaySlider.addEventListener('change', throttledSaveData);
-
-            // 问卷回复专用思考时间（最短 30s / 最长 2 分钟），与普通回复分开
-            const svMinSlider = document.getElementById('survey-delay-min-slider');
-            const svMinValue = document.getElementById('survey-delay-min-value');
-            const svMaxSlider = document.getElementById('survey-delay-max-slider');
-            const svMaxValue = document.getElementById('survey-delay-max-value');
-            function fmtDelay(ms) {
-                const s = ms / 1000;
-                return s >= 60 ? (s % 60 === 0 ? (s / 60) + '分钟' : (s / 60).toFixed(1) + '分钟') : Math.round(s) + 's';
-            }
-            function updateSurveyDelayUI() {
-                if (!svMinSlider || !svMaxSlider) return;
-                const sMin = Math.max(1000, Number(settings.surveyReplyDelayMin) || 30000);
-                const sMax = Math.max(sMin, Number(settings.surveyReplyDelayMax) || 120000);
-                settings.surveyReplyDelayMin = sMin;
-                settings.surveyReplyDelayMax = sMax;
-                svMinSlider.value = sMin;
-                svMaxSlider.value = sMax;
-                svMaxSlider.min = sMin;
-                if (svMinValue) svMinValue.textContent = fmtDelay(sMin);
-                if (svMaxValue) svMaxValue.textContent = fmtDelay(sMax);
-            }
-            updateSurveyDelayUI();
-            if (svMinSlider) {
-                svMinSlider.addEventListener('input', (e) => {
-                    settings.surveyReplyDelayMin = parseInt(e.target.value, 10);
-                    if (settings.surveyReplyDelayMin > settings.surveyReplyDelayMax) {
-                        settings.surveyReplyDelayMax = settings.surveyReplyDelayMin;
-                    }
-                    updateSurveyDelayUI();
-                });
-                svMinSlider.addEventListener('change', throttledSaveData);
-            }
-            if (svMaxSlider) {
-                svMaxSlider.addEventListener('input', (e) => {
-                    settings.surveyReplyDelayMax = parseInt(e.target.value, 10);
-                    if (settings.surveyReplyDelayMax < settings.surveyReplyDelayMin) {
-                        settings.surveyReplyDelayMin = settings.surveyReplyDelayMax;
-                    }
-                    updateSurveyDelayUI();
-                });
-                svMaxSlider.addEventListener('change', throttledSaveData);
-            }
 
             const settingToggles = {
                 '#reply-toggle': {

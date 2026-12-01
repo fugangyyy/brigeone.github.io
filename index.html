@@ -1146,21 +1146,6 @@
                         </div>
                     </div>
 
-                    <p class="cs-group-label" style="margin-top:4px;">问卷思考时间</p>
-                    <div class="cs-card" style="margin-bottom:10px;">
-                        <div class="cs-slider-row">
-                            <span class="cs-slider-label">最短等待</span>
-                            <input type="range" min="1000" max="300000" step="1000" value="30000" class="font-size-slider" id="survey-delay-min-slider">
-                            <span class="cs-slider-val" id="survey-delay-min-value">30s</span>
-                        </div>
-                        <div class="cs-slider-row">
-                            <span class="cs-slider-label">最长等待</span>
-                            <input type="range" min="1000" max="300000" step="1000" value="120000" class="font-size-slider" id="survey-delay-max-slider">
-                            <span class="cs-slider-val" id="survey-delay-max-value">2分钟</span>
-                        </div>
-                        <p class="cs-slider-hint" style="margin:6px 0 0;font-size:11px;opacity:0.75;">系统回复问卷前的思考时长，与普通回复分开</p>
-                    </div>
-
                     <p class="cs-group-label" style="margin-top:4px;">主动发送</p>
                     <div class="cs-card">
                         <div class="setting-pill-row" id="auto-send-toggle">
@@ -1411,9 +1396,6 @@
                     </div>
                     <div class="settings-item" id="envelope-function">
                         <i class="fas fa-envelope"></i><span>信封投递</span>
-                    </div>
-                    <div class="settings-item" id="survey-function">
-                        <i class="fas fa-clipboard-list"></i><span>2选1 问卷</span>
                     </div>
                 </div>
             </div>
@@ -2233,59 +2215,6 @@
 </div>
 
 <div id="dg-editor-modal" style="display:none;"></div>
-
-    <!-- ========== 2选1 问卷 ========== -->
-    <div class="modal" id="survey-modal">
-        <div class="modal-content nf-modal-content">
-            <div class="modal-title"><i class="fas fa-clipboard-list"></i><span>2选1 问卷</span></div>
-            <div class="nf-tabs">
-                <button type="button" class="nf-tab active" data-tab="create">创建</button>
-                <button type="button" class="nf-tab" data-tab="fill">发布到聊天</button>
-                <button type="button" class="nf-tab" data-tab="results">结果</button>
-            </div>
-
-            <div class="nf-view nf-hidden" id="sv-create-view">
-                <input type="text" id="sv-title" class="modal-input nf-input" placeholder="问卷标题">
-                <textarea id="sv-desc" class="modal-textarea nf-input" placeholder="问卷说明（可选）"></textarea>
-                <div class="rc-hint"><i class="fas fa-info-circle"></i> 可添加多个选项，支持单选 / 多选。发布后系统会在聊天中随机作答，每个选项概率均等</div>
-                <div class="sv-builder-head">
-                    <span>题目设置</span>
-                    <button type="button" class="nf-btn soft small" id="sv-add-question"><i class="fas fa-plus"></i> 添加题目</button>
-                </div>
-                <div class="sv-question-list" id="sv-question-list"></div>
-                <div class="nf-actions">
-                    <button type="button" class="nf-btn primary" id="sv-save-survey">保存问卷</button>
-                    <button type="button" class="nf-btn ghost" id="sv-clear-builder">清空</button>
-                </div>
-                <div class="sv-manage" id="sv-manage-list"></div>
-            </div>
-
-            <div class="nf-view nf-hidden" id="sv-fill-view">
-                <div class="rc-hint"><i class="fas fa-info-circle"></i> 刚保存的问卷已选中。点「立即发布」后系统会抽取一题、随机作答，并把问卷卡片发到聊天框（每个选项概率均等）</div>
-                <select id="sv-fill-select" class="modal-input nf-input"></select>
-                <div class="sv-publish-preview" id="sv-publish-preview"></div>
-                <div class="nf-actions">
-                    <button type="button" class="nf-btn primary wide" id="sv-publish"><i class="fas fa-paper-plane"></i> 立即发布到聊天</button>
-                </div>
-                <div class="sv-local-note"><i class="fas fa-info-circle"></i> 另外，你每次发消息后系统正常回复时，也会自动发问卷卡片（思考时长由「最短/最长等待」控制）</div>
-            </div>
-
-            <div class="nf-view nf-hidden" id="sv-results-view">
-                <div class="sv-local-note"><i class="fas fa-info-circle"></i> 结果仅保存在当前浏览器和当前会话中，不会跨设备同步</div>
-                <select id="sv-result-select" class="modal-input nf-input"></select>
-                <div class="sv-results" id="sv-results-list"></div>
-                <div class="nf-actions">
-                    <button type="button" class="nf-btn soft" id="sv-export-csv">导出 CSV</button>
-                    <button type="button" class="nf-btn danger" id="sv-clear-results">清空结果</button>
-                </div>
-            </div>
-
-            <div class="modal-buttons nf-footer">
-                <button type="button" class="nf-btn ghost" id="sv-close-btn">关闭</button>
-            </div>
-        </div>
-    </div>
-
     <!-- == 核心层 == -->
     <script src="js/config.js"></script>
     <script src="js/utils.js"></script>
@@ -2300,7 +2229,6 @@
     <script src="js/features/theme-editor.js"></script>
     <script src="js/features/group-chat.js"></script>
     <script src="js/features/call.js"></script>
-    <script src="js/features/survey.js"></script>
 
     <!-- == 合并模块 == -->
     <script src="js/games.js"></script> 
